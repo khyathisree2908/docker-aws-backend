@@ -1,20 +1,28 @@
 # ---------- Build stage ----------
-FROM maven:3.9-eclipse-temurin-21 AS build
-WORKDIR /app
-
-COPY pom.xml .
-# Cache deps to speed up rebuilds
-RUN --mount=type=cache,target=/root/.m2 mvn -B -DskipTests dependency:go-offline
-
-COPY src ./src
-RUN --mount=type=cache,target=/root/.m2 mvn -B -DskipTests clean install package
-
-# ---------- Run stage ----------
-FROM eclipse-temurin:21-jre-alpine
-WORKDIR /app
-
-COPY --from=build /app/target/*.jar app.jar
-
-ENV JAVA_OPTS=""
-EXPOSE 8081
-ENTRYPOINT ["sh","-c","java $JAVA_OPTS -jar app.jar"]
+    FROM maven:3.9.6-eclipse-temurin-21 AS builder
+    WORKDIR /app
+    
+    # Install git to allow repo cloning
+    RUN apt-get update && apt-get install -y git
+    
+    # Clone your backend repo
+    RUN git clone https://github.com/khyathisree2908/docker-aws-backend.git .
+    
+    # Build the Spring Boot JAR (cache Maven dependencies for speed)
+    RUN --mount=type=cache,target=/root/.m2 mvn clean install package -DskipTests
+    
+    # ---------- Run stage ----------
+    FROM eclipse-temurin:21-jre-alpine
+    WORKDIR /app
+    
+    # Copy jar from builder stage
+    COPY --from=builder /app/target/*.jar app.jar
+    
+    # Expose backend port
+    EXPOSE 8081
+    
+    # Optional JVM opts
+    ENV JAVA_OPTS=""
+    
+    ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]
+    
